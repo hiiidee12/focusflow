@@ -1,0 +1,322 @@
+/* ============================================
+   FocusFlow — Pomodoro Timer & Ambient Sounds
+   ============================================ */
+
+/* --- Reset & Base --- */
+*, *::before, *::after {
+  margin: 0; padding: 0; box-sizing: border-box;
+}
+
+:root {
+  /* Light mode */
+  --bg: #f0f0f5;
+  --bg-card: rgba(255,255,255,0.75);
+  --bg-card-hover: rgba(255,255,255,0.9);
+  --text: #1a1a2e;
+  --text-muted: #6b7280;
+  --accent: #e74c5e;
+  --accent-glow: rgba(231,76,94,0.3);
+  --ring-bg: rgba(0,0,0,0.06);
+  --ring-progress: #e74c5e;
+  --shadow: 0 8px 32px rgba(0,0,0,0.08);
+  --shadow-lg: 0 16px 48px rgba(0,0,0,0.12);
+  --border: rgba(0,0,0,0.06);
+  --orb-1: rgba(231,76,94,0.12);
+  --orb-2: rgba(99,102,241,0.10);
+  --orb-3: rgba(16,185,129,0.10);
+  --slider-track: #e5e7eb;
+  --slider-fill: #e74c5e;
+  --mode-active-bg: var(--accent);
+  --mode-active-text: #fff;
+  --card-active-border: var(--accent);
+  --card-active-bg: rgba(231,76,94,0.06);
+  --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --radius: 16px;
+  --radius-sm: 10px;
+  --transition: 0.3s cubic-bezier(0.4,0,0.2,1);
+}
+
+.dark {
+  --bg: #0f0f1a;
+  --bg-card: rgba(30,30,50,0.7);
+  --bg-card-hover: rgba(40,40,65,0.85);
+  --text: #e8e8f0;
+  --text-muted: #9ca3af;
+  --accent: #f06578;
+  --accent-glow: rgba(240,101,120,0.25);
+  --ring-bg: rgba(255,255,255,0.06);
+  --ring-progress: #f06578;
+  --shadow: 0 8px 32px rgba(0,0,0,0.3);
+  --shadow-lg: 0 16px 48px rgba(0,0,0,0.4);
+  --border: rgba(255,255,255,0.06);
+  --orb-1: rgba(240,101,120,0.08);
+  --orb-2: rgba(99,102,241,0.07);
+  --orb-3: rgba(16,185,129,0.07);
+  --slider-track: #2d2d45;
+  --slider-fill: #f06578;
+  --card-active-border: var(--accent);
+  --card-active-bg: rgba(240,101,120,0.08);
+}
+
+html { font-size: 16px; scroll-behavior: smooth; }
+
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  transition: background var(--transition), color var(--transition);
+  overflow-x: hidden;
+}
+
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* --- Background Orbs --- */
+.bg-orbs {
+  position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden;
+}
+.orb {
+  position: absolute; border-radius: 50%; filter: blur(80px);
+  animation: orbFloat 20s ease-in-out infinite alternate;
+}
+.orb-1 { width: 500px; height: 500px; background: var(--orb-1); top: -10%; left: -10%; animation-delay: 0s; }
+.orb-2 { width: 400px; height: 400px; background: var(--orb-2); top: 40%; right: -8%; animation-delay: -5s; }
+.orb-3 { width: 350px; height: 350px; background: var(--orb-3); bottom: -5%; left: 30%; animation-delay: -10s; }
+
+@keyframes orbFloat {
+  0% { transform: translate(0,0) scale(1); }
+  33% { transform: translate(30px, -20px) scale(1.05); }
+  66% { transform: translate(-20px, 15px) scale(0.95); }
+  100% { transform: translate(10px, -10px) scale(1.02); }
+}
+
+/* --- App layout --- */
+.app {
+  position: relative; z-index: 1;
+  max-width: 720px; margin: 0 auto; padding: 24px 20px 40px;
+  display: flex; flex-direction: column; min-height: 100vh;
+}
+
+/* --- Header --- */
+.header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 0 24px;
+}
+.logo { display: flex; align-items: center; gap: 10px; }
+.logo-icon { font-size: 1.8rem; }
+.logo h1 {
+  font-size: 1.5rem; font-weight: 700;
+  background: linear-gradient(135deg, var(--accent), #a855f7);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.theme-toggle {
+  width: 44px; height: 44px; border-radius: 12px;
+  background: var(--bg-card); border: 1px solid var(--border);
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+  font-size: 1.2rem; transition: all var(--transition);
+  backdrop-filter: blur(12px);
+}
+.theme-toggle:hover { background: var(--bg-card-hover); transform: scale(1.05); }
+.dark .sun { display: none; }
+:not(.dark) .moon { display: none; }
+
+/* --- Main --- */
+.main { flex: 1; display: flex; flex-direction: column; gap: 32px; }
+
+/* --- Timer Section --- */
+.timer-section {
+  background: var(--bg-card); border-radius: var(--radius);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow); padding: 32px 24px;
+  backdrop-filter: blur(16px);
+  display: flex; flex-direction: column; align-items: center; gap: 24px;
+  transition: all var(--transition);
+}
+
+/* Mode selector */
+.mode-selector {
+  display: flex; gap: 6px;
+  background: var(--ring-bg); border-radius: 12px; padding: 4px;
+}
+.mode-btn {
+  padding: 8px 18px; border: none; border-radius: 9px;
+  background: transparent; color: var(--text-muted);
+  font-size: 0.9rem; font-weight: 600; cursor: pointer;
+  transition: all var(--transition);
+}
+.mode-btn:hover { color: var(--text); }
+.mode-btn.active {
+  background: var(--mode-active-bg); color: var(--mode-active-text);
+  box-shadow: 0 2px 12px var(--accent-glow);
+}
+
+/* Timer ring */
+.timer-container {
+  position: relative; width: 260px; height: 260px;
+  display: flex; align-items: center; justify-content: center;
+}
+.timer-ring {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  transform: rotate(-90deg);
+}
+.timer-ring-bg {
+  fill: none; stroke: var(--ring-bg); stroke-width: 8;
+}
+.timer-ring-progress {
+  fill: none; stroke: var(--ring-progress); stroke-width: 8;
+  stroke-linecap: round;
+  stroke-dasharray: 753.98; /* 2πr */
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 1s linear, stroke var(--transition);
+  filter: drop-shadow(0 0 8px var(--accent-glow));
+}
+.timer-display {
+  position: relative; z-index: 1;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
+.timer-time {
+  font-size: 3.5rem; font-weight: 700; letter-spacing: -2px;
+  font-variant-numeric: tabular-nums;
+}
+.timer-label {
+  font-size: 0.85rem; color: var(--text-muted); font-weight: 500;
+  text-transform: uppercase; letter-spacing: 1.5px;
+}
+
+/* Controls */
+.timer-controls {
+  display: flex; align-items: center; gap: 16px;
+}
+.ctrl-btn {
+  width: 48px; height: 48px; border-radius: 14px;
+  background: var(--bg-card); border: 1px solid var(--border);
+  color: var(--text); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all var(--transition);
+  backdrop-filter: blur(8px);
+}
+.ctrl-btn:hover { background: var(--bg-card-hover); transform: scale(1.08); }
+.ctrl-btn-main {
+  width: 64px; height: 64px; border-radius: 18px;
+  background: var(--accent); color: #fff; border: none;
+  box-shadow: 0 4px 20px var(--accent-glow);
+}
+.ctrl-btn-main:hover {
+  box-shadow: 0 6px 28px var(--accent-glow);
+  transform: scale(1.1);
+}
+
+/* Session counter */
+.session-counter {
+  display: flex; align-items: center; gap: 8px;
+}
+.session-dot {
+  width: 10px; height: 10px; border-radius: 50%;
+  background: var(--ring-bg); border: 2px solid var(--border);
+  transition: all var(--transition);
+}
+.session-dot.filled {
+  background: var(--accent); border-color: var(--accent);
+  box-shadow: 0 0 8px var(--accent-glow);
+}
+.session-label {
+  font-size: 0.8rem; color: var(--text-muted); margin-left: 8px;
+}
+
+/* --- Sound Section --- */
+.sound-section {
+  background: var(--bg-card); border-radius: var(--radius);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow); padding: 28px 24px;
+  backdrop-filter: blur(16px);
+  transition: all var(--transition);
+}
+.section-title {
+  font-size: 1.1rem; font-weight: 700; margin-bottom: 20px;
+}
+.sound-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 12px;
+}
+.sound-card {
+  position: relative;
+  background: var(--bg); border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  padding: 16px 12px 14px;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  cursor: pointer; transition: all var(--transition);
+  overflow: hidden;
+}
+.sound-card:hover {
+  background: var(--bg-card-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+}
+.sound-card.active {
+  border-color: var(--card-active-border);
+  background: var(--card-active-bg);
+}
+.sound-icon { font-size: 2rem; }
+.sound-name { font-size: 0.8rem; font-weight: 600; color: var(--text-muted); }
+
+/* Slider */
+.sound-slider {
+  width: 100%; height: 4px; -webkit-appearance: none; appearance: none;
+  background: var(--slider-track); border-radius: 4px; outline: none;
+  transition: all var(--transition);
+}
+.sound-slider::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 16px; height: 16px; border-radius: 50%;
+  background: var(--accent); cursor: pointer;
+  box-shadow: 0 2px 8px var(--accent-glow);
+  transition: transform 0.2s;
+}
+.sound-slider::-webkit-slider-thumb:hover { transform: scale(1.2); }
+.sound-slider::-moz-range-thumb {
+  width: 16px; height: 16px; border-radius: 50%; border: none;
+  background: var(--accent); cursor: pointer;
+}
+
+.sound-active-indicator {
+  position: absolute; top: 6px; right: 6px;
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--accent); opacity: 0;
+  transition: opacity var(--transition);
+  box-shadow: 0 0 6px var(--accent-glow);
+}
+.sound-card.active .sound-active-indicator { opacity: 1; }
+
+/* --- Footer --- */
+.footer {
+  text-align: center; padding: 24px 0 0;
+  font-size: 0.8rem; color: var(--text-muted);
+}
+
+/* --- Animations --- */
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.timer-section { animation: fadeInUp 0.6s ease-out; }
+.sound-section { animation: fadeInUp 0.6s ease-out 0.15s both; }
+
+/* Pulse animation on timer when running */
+.timer-container.pulsing .timer-ring-progress {
+  animation: ringPulse 2s ease-in-out infinite;
+}
+@keyframes ringPulse {
+  0%, 100% { filter: drop-shadow(0 0 8px var(--accent-glow)); }
+  50% { filter: drop-shadow(0 0 16px var(--accent-glow)); }
+}
+
+/* --- Responsive --- */
+@media (max-width: 480px) {
+  .app { padding: 16px 14px 32px; }
+  .timer-container { width: 220px; height: 220px; }
+  .timer-time { font-size: 2.8rem; }
+  .sound-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+  .mode-btn { padding: 6px 12px; font-size: 0.8rem; }
+}
